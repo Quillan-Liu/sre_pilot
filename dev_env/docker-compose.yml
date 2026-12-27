@@ -1,0 +1,75 @@
+name: sre-pilot
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+  postgres:
+    image: postgres:16
+    command: ["postgres", "-c", "listen_addresses=*"]
+    environment:
+      POSTGRES_USER: sre_pilot
+      POSTGRES_PASSWORD: "${SRE_PG_PASSWORD:-123456}"
+      POSTGRES_DB: sre_pilot
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "sre_pilot", "-d", "sre_pilot"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  milvus:
+    image: milvusdb/milvus:v2.6.27
+    command: ["milvus", "run", "standalone"]
+    stop_grace_period: 90s
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      ETCD_CONFIG_PATH: /milvus/configs/embedEtcd.yaml
+      COMMON_STORAGETYPE: local
+      DEPLOY_MODE: STANDALONE
+    ports:
+      - "127.0.0.1:19530:19530"
+
+    volumes:
+      - milvusdata:/var/lib/milvus
+      - ./embedEtcd.yaml:/milvus/configs/embedEtcd.yaml:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9091/healthz"]
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+      retries: 6
+  attu:
+    image: zilliz/attu:v3.0.0
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      MILVUS_ADDRESS: milvus:19530
+      ATTU_SSRF_ALLOWLIST: milvus
+    volumes:
+      - attudata:/data
+    depends_on:
+      milvus:
+        condition: service_healthy
+
+volumes:
+  redisdata:
+  attudata:
+  pgdata:
+    name: sre-pilot_pgdata
+  milvusdata:
+    name: sre-pilot_milvusdata
+
