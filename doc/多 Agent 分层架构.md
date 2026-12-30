@@ -31,7 +31,7 @@ flowchart TD
 
 | 目录 | 职责 |
 |---|---|
-| `api/` | 解析 JWT、校验参数、处理文件上传、将业务事件编码为 SSE |
+| `../backend/api` | 解析 JWT、校验参数、处理文件上传、将业务事件编码为 SSE |
 | `services/` | 校验资源归属与额度，管理业务状态、事务和幂等，选择调用路径 |
 | `orchestration/` | 识别意图、选择 Agent、协调多步任务 |
 | `agents/` | 实现各自的 LangGraph 状态图，负责推理、工具调用和结构化输出 |
